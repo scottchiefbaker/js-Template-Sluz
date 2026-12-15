@@ -1056,7 +1056,13 @@ export default class Sluz {
     let iterable;
     if (src == null) {
       iterable = [];
-    } else if (Array.isArray(src) || (typeof src === 'object' && src !== null)) {
+    } else if (Array.isArray(src)) {
+      iterable = src;
+    } else if (src instanceof Map) {
+      iterable = Object.fromEntries(src);
+    } else if (typeof src === 'object' && typeof src[Symbol.iterator] === 'function') {
+      iterable = [...src];
+    } else if (typeof src === 'object' && src !== null) {
       iterable = src;
     } else {
       iterable = [src];

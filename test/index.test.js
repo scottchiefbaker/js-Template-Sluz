@@ -522,6 +522,15 @@ sluzTest('{foreach $obj as $k => $v}{$k}:{$v} {/foreach}'                       
 sluzTest('{foreach $obj as $v}{$v} {/foreach}'                                                                  , '1 2 3 '       , 'Foreach object #2 - Value only');
 sluzTest('{foreach $obj as $k => $v}{if $__FOREACH_FIRST}first{/if}{$k}{if $__FOREACH_LAST} last{/if}{/foreach}', 'firstabc last', 'Foreach object #3 - Magic variables');
 
+// Iterables (generators, Map, Set) are iterated, not rendered as empty
+function* sluzTestGen() { yield 'a'; yield 'b'; }
+sluz.assign('gen', sluzTestGen());
+sluz.assign('map', new Map([['k1', 'x'], ['k2', 'y']]));
+sluz.assign('set', new Set(['u', 'w']));
+sluzTest('{foreach $gen as $v}<{$v}>{/foreach}'                                , '<a><b>', 'Foreach iterable #1 - Generator values');
+sluzTest('{foreach $map as $k => $v}{$k}={$v};{/foreach}'                      , 'k1=x;k2=y;', 'Foreach iterable #2 - Map keys preserved');
+sluzTest('{foreach $set as $v}{$v}{/foreach}'                                  , 'uw', 'Foreach iterable #3 - Set values');
+
 // -------------------------------------------------------------------
 // Deep variable access
 // -------------------------------------------------------------------

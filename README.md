@@ -103,13 +103,15 @@ output.
 
 ### `set_delimiters(left, right)`
 
-Changes the tag delimiters from the default `{`/`}` to any other
-single-character pair. Both arguments must be strings of exactly length 1 and
-must be different characters.
+Changes the tag delimiters from the default `{`/`}` to any other pair of
+non-empty strings without whitespace. The delimiters must be different.
 
 ```js
 sluz.set_delimiters('[', ']');
 sluz.parse('[$name]'); // resolves $name
+
+sluz.set_delimiters('<$', '$>');
+sluz.parse('<$$name$>'); // resolves $name
 ```
 
 All tag types work with any delimiter pair: variables, modifiers,
@@ -328,5 +330,5 @@ try {
 | `79134`    | Exception thrown inside a modifier                 |
 | `95320`    | If/else parsing error                              |
 | `51234`    | `set_delimiters()`: delimiters must be strings     |
-| `51235`    | `set_delimiters()`: delimiters must be single chars|
+| `51235`    | `set_delimiters()`: delimiters must be non-empty and whitespace-free |
 | `51236`    | `set_delimiters()`: delimiters must be different   |

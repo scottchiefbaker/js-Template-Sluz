@@ -859,27 +859,198 @@ describe('alternate delimiters', () => {
 });
 
 // -------------------------------------------------------------------
+// Multi-character delimiter tests
+// -------------------------------------------------------------------
+describe('multi-character delimiters', () => {
+  test('Multi #1 - Simple variable with {{ }}', () => {
+    const s = new Sluz();
+    s.set_delimiters('{{', '}}');
+    s.assign('first', 'Scott');
+    expect(s.parse('{{$first}}')).toBe('Scott');
+  });
+
+  test('Multi #2 - Modifier with {{ }}', () => {
+    const s = new Sluz();
+    s.set_delimiters('{{', '}}');
+    s.assign('animal', 'kitten');
+    expect(s.parse('{{$animal|upper}}')).toBe('KITTEN');
+  });
+
+  test('Multi #3 - Chained modifiers with {{ }}', () => {
+    const s = new Sluz();
+    s.set_delimiters('{{', '}}');
+    s.assign('word', 'hello');
+    expect(s.parse('{{$word|lower|ucfirst}}')).toBe('Hello');
+  });
+
+  test('Multi #4 - If block with {{ }}', () => {
+    const s = new Sluz();
+    s.set_delimiters('{{', '}}');
+    s.assign('debug', 1);
+    expect(s.parse('{{if $debug}}DEBUG{{/if}}')).toBe('DEBUG');
+  });
+
+  test('Multi #5 - If/else with {{ }}', () => {
+    const s = new Sluz();
+    s.set_delimiters('{{', '}}');
+    s.assign('debug', 0);
+    expect(s.parse('{{if $debug}}ON{{else}}OFF{{/if}}')).toBe('OFF');
+  });
+
+  test('Multi #6 - If/elseif/else with {{ }}', () => {
+    const s = new Sluz();
+    s.set_delimiters('{{', '}}');
+    s.assign('n', 2);
+    expect(s.parse('{{if $n == 1}}one{{elseif $n == 2}}two{{else}}many{{/if}}')).toBe('two');
+  });
+
+  test('Multi #7 - Foreach with {{ }}', () => {
+    const s = new Sluz();
+    s.set_delimiters('{{', '}}');
+    s.assign('items', ['a', 'b']);
+    expect(s.parse('{{foreach $items as $i}}[{{$i}}]{{/foreach}}')).toBe('[a][b]');
+  });
+
+  test('Multi #8 - Comment with {{ }}', () => {
+    const s = new Sluz();
+    s.set_delimiters('{{', '}}');
+    expect(s.parse('a{{* hidden *}}b')).toBe('ab');
+  });
+
+  test('Multi #9 - Literal with {{ }}', () => {
+    const s = new Sluz();
+    s.set_delimiters('{{', '}}');
+    expect(s.parse('{{literal}}{{$x}}{{/literal}}')).toBe('{{$x}}');
+  });
+
+  test('Multi #10 - Default braces are literal text under {{ }}', () => {
+    const s = new Sluz();
+    s.set_delimiters('{{', '}}');
+    s.assign('x', 'v');
+    expect(s.parse('function() { return {{$x}}; }')).toBe('function() { return v; }');
+  });
+
+  test('Multi #11 - Single-char delimiter next to multi-char tag', () => {
+    const s = new Sluz();
+    s.set_delimiters('<%', '%>');
+    s.assign('name', 'Ann');
+    expect(s.parse('Hi <%$name%>!')).toBe('Hi Ann!');
+  });
+
+  test('Multi #12 - Restore default braces after multi-char', () => {
+    const s = new Sluz();
+    s.set_delimiters('{{', '}}');
+    s.set_delimiters('{', '}');
+    s.assign('x', 'ok');
+    expect(s.parse('{$x}')).toBe('ok');
+  });
+
+  test('Multi #14 - Variable with {% %}', () => {
+    const s = new Sluz();
+    s.set_delimiters('{%', '%}');
+    s.assign('first', 'Scott');
+    expect(s.parse('{%$first%}')).toBe('Scott');
+  });
+
+  test('Multi #15 - Modifier with {% %}', () => {
+    const s = new Sluz();
+    s.set_delimiters('{%', '%}');
+    s.assign('animal', 'kitten');
+    expect(s.parse('{%$animal|upper%}')).toBe('KITTEN');
+  });
+
+  test('Multi #16 - If/else with {% %}', () => {
+    const s = new Sluz();
+    s.set_delimiters('{%', '%}');
+    s.assign('debug', 0);
+    expect(s.parse('{%if $debug%}ON{%else%}OFF{%/if%}')).toBe('OFF');
+  });
+
+  test('Multi #17 - Foreach with {% %}', () => {
+    const s = new Sluz();
+    s.set_delimiters('{%', '%}');
+    s.assign('items', ['a', 'b']);
+    expect(s.parse('{%foreach $items as $i%}[{%$i%}]{%/foreach%}')).toBe('[a][b]');
+  });
+
+  test('Multi #18 - Comment with {% %}', () => {
+    const s = new Sluz();
+    s.set_delimiters('{%', '%}');
+    expect(s.parse('a{%* hidden *%}b')).toBe('ab');
+  });
+
+  test('Multi #19 - Literal with {% %}', () => {
+    const s = new Sluz();
+    s.set_delimiters('{%', '%}');
+    expect(s.parse('{%literal%}{%$x%}{%/literal%}')).toBe('{%$x%}');
+  });
+
+  test('Multi #20 - Default braces are literal text under {% %}', () => {
+    const s = new Sluz();
+    s.set_delimiters('{%', '%}');
+    s.assign('x', 'v');
+    expect(s.parse('function() { return {%$x%}; }')).toBe('function() { return v; }');
+  });
+
+  test('Multi #21 - Whitespace next to {% %} is error 50981', () => {
+    const s = new Sluz();
+    s.set_delimiters('{%', '%}');
+    expect(() => s.parse('{% $x %}')).toThrow(/#50981/);
+  });
+
+  test('Multi #22 - Bare name inside $-ending delimiter is error 73467', () => {
+    const s = new Sluz();
+    s.set_delimiters('<$', '$>');
+    expect(() => s.parse('<$first$>')).toThrow(/#73467/);
+  });
+
+  test('Multi #23 - Valid tags still work with $-ending delimiter', () => {
+    const s = new Sluz();
+    s.set_delimiters('<$', '$>');
+    s.assign('name', 'Scott');
+    expect(s.parse('<$$name$>')).toBe('Scott');
+    expect(s.parse('<$if 1$>YES<$/if$>')).toBe('YES');
+  });
+
+  test('Multi #13 - Whitespace next to multi-char delimiter is error 50981', () => {
+    const s = new Sluz();
+    s.set_delimiters('{{', '}}');
+    expect(() => s.parse('{{ $x }}')).toThrow(/#50981/);
+  });
+});
+
+// -------------------------------------------------------------------
 // set_delimiters error tests
 // -------------------------------------------------------------------
 describe('set_delimiters errors', () => {
-  test('Error - multi-character left', () => {
-    const s = new Sluz();
-    expect(() => s.set_delimiters('{{', '}')).toThrow(/#51235.*single characters/);
-  });
-
-  test('Error - multi-character right', () => {
-    const s = new Sluz();
-    expect(() => s.set_delimiters('{', '}}')).toThrow(/#51235.*single characters/);
-  });
-
   test('Error - identical delimiters', () => {
     const s = new Sluz();
     expect(() => s.set_delimiters('X', 'X')).toThrow(/#51236.*different/);
   });
 
+  test('Error - identical multi-character delimiters', () => {
+    const s = new Sluz();
+    expect(() => s.set_delimiters('{{', '{{')).toThrow(/#51236.*different/);
+  });
+
   test('Error - empty string left', () => {
     const s = new Sluz();
-    expect(() => s.set_delimiters('', '}')).toThrow(/#51235.*single characters/);
+    expect(() => s.set_delimiters('', '}')).toThrow(/#51235.*non-empty/);
+  });
+
+  test('Error - empty string right', () => {
+    const s = new Sluz();
+    expect(() => s.set_delimiters('{', '')).toThrow(/#51235.*non-empty/);
+  });
+
+  test('Error - whitespace in left delimiter', () => {
+    const s = new Sluz();
+    expect(() => s.set_delimiters('{ ', '}')).toThrow(/#51235.*whitespace/);
+  });
+
+  test('Error - whitespace in right delimiter', () => {
+    const s = new Sluz();
+    expect(() => s.set_delimiters('{', '\t}')).toThrow(/#51235.*whitespace/);
   });
 
   test('Error - non-string type', () => {

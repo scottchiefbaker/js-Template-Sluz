@@ -235,12 +235,12 @@ export default class Sluz {
     this._foreachRe = new RegExp(`^${eL}foreach (\\$\\w[\\w.]*) as \\$(\\w+)(?: => \\$(\\w+))?${eR}([\\s\\S]*)${eL}\\/foreach${eR}$`);
     this._literalRe = new RegExp(`^${eL}literal${eR}([\\s\\S]*)${eL}\\/literal${eR}$`);
     this._catchAllRe = new RegExp(`^${eL}(.+)${eR}$`, 's');
-    this._tokenSplitRe = new RegExp(`(${eL}[^${eR}]+${eR})`);
+    this._tokenSplitRe = new RegExp(`(${eL}(?:(?!${eR})[\\s\\S])+${eR})`);
     this._openTagRe = new RegExp(`^${eL}(if|foreach|literal)\\b`);
     this._closeTagRe = new RegExp(`${eL}\\/(\\w+)${eR}`);
     this._ifStartRe = new RegExp(`^${eL}if\\b`);
     this._forStartRe = new RegExp(`^${eL}for`);
-    this._whitespaceRe = new RegExp(`^\\s[${eL}${eR}]\\s$`);
+
     this._subTagRe = new RegExp(`${eL}(\\/|\\$|if|foreach|else|literal)`);
     this._catchAllRe2 = new RegExp(`^${eL}(.+)${eR}$`, 's');
     this._tokenIfRe = new RegExp(`^${eL}(?:if|elseif)\\s+(.+?)${eR}$`);
@@ -297,13 +297,14 @@ export default class Sluz {
     this._fnRefs = this._fnNames.map(n => this.modifiers.get(n));
   }
 
-  // Set alternate tag delimiters. Both must be single, distinct characters.
+  // Set alternate tag delimiters. Each must be a non-empty string without
+  // whitespace, and the two must differ.
   set_delimiters(left, right) {
     if (typeof left !== 'string' || typeof right !== 'string') {
       throw new SluzError('Delimiters must be strings', 51234);
     }
-    if (left.length !== 1 || right.length !== 1) {
-      throw new SluzError('Delimiters must be single characters', 51235);
+    if (left.length === 0 || right.length === 0 || /\s/.test(left) || /\s/.test(right)) {
+      throw new SluzError('Delimiters must be non-empty strings without whitespace', 51235);
     }
     if (left === right) {
       throw new SluzError('Left and right delimiters must be different', 51236);
@@ -354,7 +355,7 @@ export default class Sluz {
     for (let i = 0; i < blocks.length; i++) {
       const b = blocks[i];
       const str = b[0];
-      if (str && str[0] === this.left_delim) {
+      if (str && str.startsWith(this.left_delim)) {
         const kind = this._kindOfBlock(str);
         if (kind === 1) {
           tagged[i] = [str, b[1], 1,
@@ -392,9 +393,8 @@ export default class Sluz {
     let prevWasComment = false;
 
     for (i = z; i < slen; i++) {
-      const char = str[i];
-      let isOpen = char === L;
-      const isClosed = char === R;
+      let isOpen = str.startsWith(L, i);
+      const isClosed = !isOpen && str.startsWith(R, i);
 
       // Skip plain-text runs in one jump instead of character-by-character
       if (!isOpen && !isClosed) {
@@ -411,10 +411,10 @@ export default class Sluz {
 
       // Disambiguate left delimiter used in template tags from literal delimiter surrounded by whitespace
       if (isOpen) {
+        const after = i + L.length;
         const prevC = i > 0 ? str[i - 1] : ' ';
-        const nextC = i + 1 < slen ? str[i + 1] : ' ';
-        const chk = prevC + char + nextC;
-        if (this._whitespaceRe.test(chk)) isOpen = false;
+        const nextC = after < slen ? str[after] : ' ';
+        if (isWsChar(prevC) && isWsChar(nextC)) isOpen = false;
         if (nextC === '*') isComment = true;
       }
 
@@ -430,7 +430,7 @@ export default class Sluz {
       } else if (isClosed) {
         prevWasComment = false;
         // Find the full tag (or block) from start to the matching right delimiter
-        const len = i - start + 1;
+        const len = i - start + R.length;
         let block = str.slice(start, start + len);
         const openTagMatch = block.match(this._openTagRe);
         // For block tags (if/foreach/literal), scan for the matching close tag
@@ -580,7 +580,7 @@ export default class Sluz {
   _kindOfBlock(str) {
     const L = this.left_delim;
     const R = this.right_delim;
-    if (str[0] !== L) return 0;
+    if (!str.startsWith(L)) return 0;
     // Unterminated tag or whitespace adjacent to the closing delimiter must
     // take the full path so the legacy error codes (45821 / 50981) fire.
     if (!str.endsWith(R)) return 0;
@@ -628,10 +628,10 @@ export default class Sluz {
         // sub-strings re-tokenized per render can still contain them.
         this.charPos = x[1];
         html += '';
-      } else if (kind === 0 && block[0] === this.left_delim) {
+      } else if (kind === 0 && block.startsWith(this.left_delim)) {
         this.charPos = x[1];
         html += this._processBlockFull(block);
-      } else if (kind === undefined && block[0] === this.left_delim) {
+      } else if (kind === undefined && block.startsWith(this.left_delim)) {
         // Untagged payload block (from _getBlocks on if/foreach payload).
         this.charPos = x[1];
         html += this._processBlockFull(block);
@@ -647,6 +647,23 @@ export default class Sluz {
   _processBlockFull(str) {
     const L = this.left_delim;
     const R = this.right_delim;
+
+    // A left delimiter that already contains '$' must be followed by the
+    // variable marker '$' (or another recognized template tag). Bare text
+    // inside the delimiter is a malformed tag, e.g. <$name$>.
+    if (L.endsWith('$') && str.startsWith(L) && str.endsWith(R)) {
+      const first = str[L.length];
+      const recognized = first === '$' || first === '*'
+        || first === '/'
+        || str.startsWith(this._ifOpen)
+        || str.startsWith(this._foreachOpen)
+        || str.startsWith(this._elseOpen)
+        || str.startsWith(this._literalOpen);
+      if (!recognized) {
+        const [line] = this._getCharLocation(this.charPos);
+        throw new SluzError(`Unknown tag <code>${str}</code> on line #${line}`, 73467);
+      }
+    }
 
     // {* comment *} — nothing to render
     if (str.startsWith(this._comment_open)) { return ''; }

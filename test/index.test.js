@@ -593,6 +593,42 @@ test('Override built-in #1 - Custom upper replaces built-in', () => {
 // -------------------------------------------------------------------
 // assign() edge cases
 // -------------------------------------------------------------------
+describe('assign key validation', () => {
+  test('Assign #1 - Integer key is kept', () => {
+    const s = new Sluz();
+    s.assign({ 5: 'five', k: 'v' });
+    expect(s.parse('{$5}{$k}')).toBe('fivev');
+  });
+
+  test('Assign #2 - Later batch assign overwrites on collision', () => {
+    const s = new Sluz();
+    s.assign({ k: 'old' });
+    s.assign({ k: 'new' });
+    expect(s.parse('{$k}')).toBe('new');
+  });
+
+  test('Assign #3 - Integer key/value pair', () => {
+    const s = new Sluz();
+    s.assign(5, 'five');
+    expect(s.parse('{$5}')).toBe('five');
+  });
+
+  test.each([
+    ['array', ['x']],
+    ['object', {}],
+    ['null', null],
+    ['boolean', true],
+  ])('Assign #4 - Non-string/int key (%s) is error 88201', (_, key) => {
+    const s = new Sluz();
+    expect(() => s.assign(key, 'v')).toThrow(/#88201/);
+  });
+
+  test('Assign #5 - Odd argument count is error 88201', () => {
+    const s = new Sluz();
+    expect(() => s.assign('x')).toThrow(/#88201/);
+  });
+});
+
 sluz.assign('overwrite_test', 'original');
 sluz.assign('overwrite_test', 'replaced');
 sluzTest('{$overwrite_test}', 'replaced', 'Assign overwrite #1 - Reassign same key');

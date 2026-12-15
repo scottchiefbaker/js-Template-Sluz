@@ -257,7 +257,8 @@ export default class Sluz {
     this._emptyIfRe = new RegExp(`^${eL}if [^${eR}]*${eR}(?:${eL}else${eR}|${eL}elseif [^${eR}]*${eR})*${eL}\\/if${eR}$`);
   }
 
-  // Assign one or more template variables — key/value pair, multiple pairs, or batch object
+  // Assign one or more template variables — key/value pair, multiple pairs, or batch object.
+  // Keys must be strings or integers; anything else is error 88201.
   assign(first, second) {
     const pfx = this.varPrefix + '_';
     // Batch-assign: pass a single object to assign all its keys at once
@@ -270,9 +271,14 @@ export default class Sluz {
     } else if (arguments.length % 2 === 0) {
       for (let i = 0; i < arguments.length; i += 2) {
         const k = arguments[i];
+        if (typeof k !== 'string' && !Number.isInteger(k)) {
+          throw new SluzError(`Invalid assign key <code>${String(k)}</code>`, 88201);
+        }
         this.tplVars[k] = arguments[i + 1];
         this.__S[pfx + k] = arguments[i + 1];
       }
+    } else {
+      throw new SluzError('assign() expects key/value pairs or a single object', 88201);
     }
   }
 

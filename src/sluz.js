@@ -223,7 +223,8 @@ export default class Sluz {
     // Tag-open prefixes for the per-tag dispatch fast path
     this._varOpen = L + '$';
     this._ifOpen = L + 'if ';
-    this._foreachOpen = L + 'foreach ';
+    this._foreachOpen = L + 'foreach';
+    this._foreachTagRe = new RegExp(`^${eL}foreach\\s`);
     this._elseOpen = L + 'else';
     this._literalOpen = L + 'literal';
 
@@ -232,7 +233,7 @@ export default class Sluz {
     // through to the expression handler, e.g. {$x - 3} or {$first . " "}.
     this._varReWithPipe = new RegExp(`^${eL}\\$(\\w[\\w.]*\\|.*)${eR}$`);
     this._varReSimple = new RegExp(`^${eL}\\$(\\w[\\w.]*)${eR}$`);
-    this._foreachRe = new RegExp(`^${eL}foreach (\\$\\w[\\w.]*) as \\$(\\w+)(?: => \\$(\\w+))?${eR}([\\s\\S]*)${eL}\\/foreach${eR}$`);
+    this._foreachRe = new RegExp(`^${eL}foreach\\s+(\\$\\w[\\w.]*)\\s+as\\s+\\$(\\w+)(?:\\s*=>\\s*\\$(\\w+))?\\s*${eR}([\\s\\S]*)${eL}\\/foreach${eR}$`);
     this._literalRe = new RegExp(`^${eL}literal${eR}([\\s\\S]*)${eL}\\/literal${eR}$`);
     this._catchAllRe = new RegExp(`^${eL}(.+)${eR}$`, 's');
     this._tokenSplitRe = new RegExp(`(${eL}(?:(?!${eR})[\\s\\S])+${eR})`);
@@ -593,7 +594,7 @@ export default class Sluz {
     if (first === '/') return 0;
     if (first === '*') return 5; // {* comment *}
     if (str.startsWith(this._ifOpen) && str.endsWith(this._close_if)) return 2;
-    if (str.startsWith(this._foreachOpen)) return 3;
+    if (this._isForeachTag(str)) return 3;
     if (str.startsWith(this._literalOpen)) return 4;
     return 0;
   }
@@ -656,7 +657,7 @@ export default class Sluz {
       const recognized = first === '$' || first === '*'
         || first === '/'
         || str.startsWith(this._ifOpen)
-        || str.startsWith(this._foreachOpen)
+        || this._isForeachTag(str)
         || str.startsWith(this._elseOpen)
         || str.startsWith(this._literalOpen);
       if (!recognized) {
@@ -672,7 +673,7 @@ export default class Sluz {
     const isGenTag = first === '$'
       || first === '/'
       || str.startsWith(this._ifOpen)
-      || str.startsWith(this._foreachOpen)
+      || this._isForeachTag(str)
       || str.startsWith(this._elseOpen)
       || str.startsWith(this._literalOpen);
 
@@ -705,7 +706,7 @@ export default class Sluz {
       return this._ifBlock(str);
     }
 
-    if (str.startsWith(this._foreachOpen)) {
+    if (this._isForeachTag(str)) {
       const foreachMatch = str.match(this._foreachRe);
       if (foreachMatch) {
         return this._foreachBlock(foreachMatch[1], foreachMatch[2], foreachMatch[3], foreachMatch[4]);
@@ -768,7 +769,7 @@ export default class Sluz {
 
     if (plan.hasDefault) {
       if (this._isNothing(pre)) {
-        pre = plan.dval;
+        pre = plan.dinterp ? this._interpolateDefault(plan.dval) : plan.dval;
       } else {
         pre = pre ?? '';
       }
@@ -823,6 +824,13 @@ export default class Sluz {
     return pre;
   }
 
+  _interpolateDefault(str) {
+    return str.replace(/\$(\w[\w.]*)/g, (_, path) => {
+      const v = this._divePath(path);
+      return v == null ? '' : String(v);
+    });
+  }
+
   // Parse a var inner into a reusable plan: key, default fallback, and
   // modifier segments with their parameters pre-resolved where constant.
   // All static validation (31558 / 47204) happens here, i.e. on first render.
@@ -842,7 +850,7 @@ export default class Sluz {
       return { key, segs: [], hasDefault: false, emptyPipe: true };
     }
 
-    const plan = { key, segs: [], hasDefault: false, emptyPipe: false, dval: undefined };
+    const plan = { key, segs: [], hasDefault: false, emptyPipe: false, dval: undefined, dinterp: false };
 
     if (modStr.indexOf('default:') !== -1) {
       plan.hasDefault = true;
@@ -867,6 +875,8 @@ export default class Sluz {
           throw new SluzError(`Invalid default value <code>${rawDefault}</code> on line #${line}`, 31558);
         }
         plan.dval = dval;
+        plan.dinterp = typeof dval === 'string' && dval.includes('__S.sluz_pfx_');
+        if (plan.dinterp) plan.dval = dval.replace(/__S\.sluz_pfx_(\w[\w.]*)/g, (_, p) => '$' + p);
       }
       modStr = dParts.slice(1).join('|');
     }
@@ -1339,6 +1349,10 @@ export default class Sluz {
   // -------------------------------------------------------------------
   // Helpers
   // -------------------------------------------------------------------
+
+  _isForeachTag(str) {
+    return this._foreachTagRe.test(str);
+  }
 
   // Strip a single leading character if it matches the given character
   _ltrimOne(str, char) {

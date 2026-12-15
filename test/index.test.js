@@ -110,6 +110,10 @@ sluzTest('{$bogus_var|default:-1}', '-1', 'Basic #19f - Negative numeric default
 sluzTest('{$bogus_var|default:.5}', '0.5', 'Basic #19g - Leading-dot decimal default');
 sluzTest('{$bogus_var|default:1e3}', '1000', 'Basic #19h - Exponent numeric default');
 sluzTest('{$bogus_var|default:""}', '', 'Basic #19i - Empty quoted default is valid');
+sluzTest('{$bogus_var|default:"$first"}', 'Scott', 'Default #16 - Interpolates in default (missing var)');
+sluzTest('{$bogus_var|default:"<$first>"}', '<Scott>', 'Default #17 - Interpolation inside literal text');
+sluzTest('{$bogus_var|default:"$bogus_var"}', '', 'Default #18 - Interpolated missing var yields empty');
+sluzTest('{$zero|default:"$first"}', '0', 'Default #19 - Zero is not replaced by interpolated default');
 sluzTest("{$bogus_var|default:''|upper}", '', 'Basic #19j - Empty quoted default with chained modifier');
 sluzTest('{$bogus_var|default:1.}', '1', 'Basic #19k - Trailing-dot numeric default');
 
@@ -362,6 +366,12 @@ sluzTest('{foreach $array as $x}{$x}{if $__FOREACH_LAST}LAST{/if}{/foreach}'  , 
 sluzTest('{foreach $array as $x}{$x}{$__FOREACH_INDEX}{/foreach}'             , 'one0two1three2'  , 'Foreach #22 - Foreach index');
 sluzTest('{foreach $single as $x}{$__FOREACH_FIRST}{$__FOREACH_LAST}{/foreach}', '11'              , 'Foreach #23 - Single element FIRST/LAST both true');
 sluzTest('{foreach $cust as $k => $v}{$k}:{$v},{/foreach}'                     , 'first:Scott,last:Baker,', 'Foreach #24 - String keys');
+sluzTest('{foreach $cust as $k=>$v}{$k}:{$v},{/foreach}'                       , 'first:Scott,last:Baker,', 'Foreach #26 - No spaces around =>');
+sluzTest('{foreach  $array  as  $num}{$num}{/foreach}'                         , 'onetwothree'            , 'Foreach #27 - Multiple spaces');
+sluzTest('{foreach $cust  as  $k  =>  $v}{$k}:{$v},{/foreach}'                 , 'first:Scott,last:Baker,', 'Foreach #28 - Multiple spaces around =>');
+sluzTest("{foreach\n\$array\nas\n\$num}{\$num}{/foreach}"                      , 'onetwothree'            , 'Foreach #29 - Newlines between parts');
+sluzTest("{foreach\t\$array\tas\t\$num}{\$num}{/foreach}"                      , 'onetwothree'            , 'Foreach #30 - Tabs between parts');
+sluzTest('{foreach $array as $num }{$num}{/foreach}'                           , 'onetwothree'            , 'Foreach #31 - Trailing space before close');
 
 // -------------------------------------------------------------------
 // Plain text tests

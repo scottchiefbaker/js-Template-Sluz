@@ -299,7 +299,7 @@ export default class Sluz {
   }
 
   // Set alternate tag delimiters. Each must be a non-empty string without
-  // whitespace, and the two must differ.
+  // whitespace, and the two must differ. Returns $this for chaining.
   set_delimiters(left, right) {
     if (typeof left !== 'string' || typeof right !== 'string') {
       throw new SluzError('Delimiters must be strings', 51234);
@@ -310,9 +310,20 @@ export default class Sluz {
     if (left === right) {
       throw new SluzError('Left and right delimiters must be different', 51236);
     }
+    if (!this._isValidDelimiter(left) || !this._isValidDelimiter(right)) {
+      throw new SluzError('Delimiters must not contain letters, digits, underscore, or reserved sluz syntax characters', 51235);
+    }
     this.left_delim = left;
     this.right_delim = right;
     this._buildCache();
+    return this;
+  }
+
+  // Characters that would collide with sluz syntax or match ordinary text.
+  // Word characters match prose in the scanner; '*', '/', '|', ':', quotes,
+  // backslash, parentheses, and '$' are reserved for tag syntax.
+  _isValidDelimiter(delim) {
+    return !/[\w*/|:'"\\()$]/.test(delim);
   }
 
   // Enable or disable automatic HTML escaping of all {$var} output

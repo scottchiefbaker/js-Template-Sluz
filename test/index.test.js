@@ -833,11 +833,9 @@ describe('alternate delimiters', () => {
     expect(s.parse('[$x]')).toBe('42');
   });
 
-  test('Alt #16 - Parentheses delimiters ( )', () => {
+  test('Alt #16 - Parentheses delimiters are rejected', () => {
     const s = new Sluz();
-    s.set_delimiters('(', ')');
-    s.assign('first', 'Scott');
-    expect(s.parse('($first)')).toBe('Scott');
+    expect(() => s.set_delimiters('(', ')')).toThrow(/#51235/);
   });
 
   test('Alt #17 - If/elseif/else with [ ]', () => {
@@ -1008,18 +1006,15 @@ describe('multi-character delimiters', () => {
     expect(() => s.parse('{% $x %}')).toThrow(/#50981/);
   });
 
-  test('Multi #22 - Bare name inside $-ending delimiter is error 73467', () => {
+  test('Multi #22 - Delimiter containing $ is rejected', () => {
     const s = new Sluz();
-    s.set_delimiters('<$', '$>');
-    expect(() => s.parse('<$first$>')).toThrow(/#73467/);
+    expect(() => s.set_delimiters('<$', '$>')).toThrow(/#51235/);
   });
 
-  test('Multi #23 - Valid tags still work with $-ending delimiter', () => {
+  test('Multi #23 - Bare name inside <% %> is error 73467', () => {
     const s = new Sluz();
-    s.set_delimiters('<$', '$>');
-    s.assign('name', 'Scott');
-    expect(s.parse('<$$name$>')).toBe('Scott');
-    expect(s.parse('<$if 1$>YES<$/if$>')).toBe('YES');
+    s.set_delimiters('<%', '%>');
+    expect(() => s.parse('<%first%>')).toThrow(/#73467/);
   });
 
   test('Multi #13 - Whitespace next to multi-char delimiter is error 50981', () => {
@@ -1066,6 +1061,30 @@ describe('set_delimiters errors', () => {
   test('Error - non-string type', () => {
     const s = new Sluz();
     expect(() => s.set_delimiters(1, 2)).toThrow(/#51234.*strings/);
+  });
+
+  test.each([
+    ['a', 'b'], ['1', '}'], ['_', '}'], ['ab', '}'],
+    ['*', '}'], ['{', '*'], ['/', '}'], ['{', '/'],
+    ['|', '}'], ['{', ':'], ["'", '}'], ['{', '"'],
+    ['\\', '}'], ['(', ')'], ['$', '}'], ['{', '$'],
+  ])('Error - rejects reserved or word delimiter %s %s', (l, r) => {
+    const s = new Sluz();
+    expect(() => s.set_delimiters(l, r)).toThrow(/#51235/);
+  });
+
+  test('Error - rejection leaves default delimiters active', () => {
+    const s = new Sluz();
+    s.assign('first', 'Scott');
+    expect(() => s.set_delimiters('a', 'b')).toThrow(/#51235/);
+    expect(s.parse('{$first}')).toBe('Scott');
+  });
+
+  test('set_delimiters returns $this for chaining', () => {
+    const s = new Sluz();
+    s.assign('first', 'Scott');
+    expect(s.set_delimiters('[', ']')).toBe(s);
+    expect(s.set_delimiters('{', '}').parse('{$first}')).toBe('Scott');
   });
 });
 

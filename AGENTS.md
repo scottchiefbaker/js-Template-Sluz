@@ -14,7 +14,11 @@ Single-package ESM templating engine (Smarty-like syntax). Zero dependencies. No
 | `npx vitest run -t "test name"` | Run a single test by its `sluzTest` name |
 | `npm run version:sync` | Sync `package.json` version from `src/sluz.js` `VERSION` (`--check` = exit 1 on mismatch, for CI) |
 
-No lint, typecheck, or formatter configured. No CI workflows. A `Makefile` mirrors these targets (`make`, `make test`, `make clean`).
+No lint, typecheck, or formatter configured. A `Makefile` mirrors these targets (`make`, `make test`, `make clean`).
+
+## CI
+
+`.github/workflows/ci.yml` runs on push to `main`/`master`, pull requests, and `workflow_dispatch`, with `contents: read` permissions. It tests on Node 22 and 24 (`fail-fast: false`): `npm ci` → `npm run version:sync -- --check` → `npm test` → `npm run build`.
 
 ## Performance regression checks
 
